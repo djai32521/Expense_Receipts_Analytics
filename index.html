@@ -1,0 +1,99 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AI 영수증 분석기 — Google AI Studio(Gemini)로 만든 지출 분석 앱</title>
+<meta name="description" content="영수증 사진을 올리면 Gemini가 상호·날짜·품목·금액·카테고리를 자동 추출하고, 카테고리별·월별 지출을 차트로 분석해 주는 무료 웹앱. 한국어/영어 지원, 서버 없이 브라우저에서 동작.">
+<meta name="keywords" content="영수증 분석, 영수증 OCR, 가계부, 지출 분석, Google AI Studio, Gemini API, AI 앱, receipt OCR, expense tracker">
+<link rel="canonical" href="https://djai32521.github.io/Expense_Receipts_Analytics/">
+<meta property="og:type" content="website">
+<meta property="og:title" content="AI 영수증 분석기 — Gemini 영수증 OCR & 지출 분석">
+<meta property="og:description" content="영수증 사진 → 자동 추출 → 카테고리·월별 지출 차트. 무료, 설치 없음.">
+<meta property="og:url" content="https://djai32521.github.io/Expense_Receipts_Analytics/">
+<meta property="og:image" content="https://djai32521.github.io/Expense_Receipts_Analytics/og.png">
+<meta name="theme-color" content="#0f766e">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🧾</text></svg>">
+<link rel="stylesheet" href="styles.css">
+<script type="application/ld+json">
+{"@context":"https://schema.org","@type":"WebApplication","name":"AI 영수증 분석기 (Expense Receipts Analytics)","url":"https://djai32521.github.io/Expense_Receipts_Analytics/","applicationCategory":"FinanceApplication","operatingSystem":"Web","inLanguage":["ko","en"],"offers":{"@type":"Offer","price":"0","priceCurrency":"KRW"},"description":"Google AI Studio의 Gemini API로 영수증 이미지를 구조화된 데이터로 추출하고 지출을 분석하는 웹앱"}
+</script>
+</head>
+<body>
+<header class="top">
+  <div class="brand"><span class="logo">🧾</span><div><b data-i18n="appName">AI 영수증 분석기</b><small data-i18n="tagline">Google AI Studio · Gemini로 만든 지출 분석</small></div></div>
+  <div class="tools">
+    <button id="langBtn" class="ghost" aria-label="language">EN</button>
+    <button id="keyBtn" class="ghost" data-i18n="apiKey">API 키</button>
+  </div>
+</header>
+
+<main>
+  <section class="hero">
+    <h1 data-i18n="heroTitle">영수증 사진만 올리세요.<br><em>나머지는 Gemini가</em> 정리합니다.</h1>
+    <p data-i18n="heroSub">상호·날짜·품목·금액·카테고리를 자동으로 추출하고, 카테고리별·월별 지출을 한눈에 보여줍니다. 데이터는 내 브라우저에만 저장됩니다.</p>
+  </section>
+
+  <section class="card drop" id="drop">
+    <input type="file" id="file" accept="image/*,application/pdf" multiple hidden>
+    <div class="dropIn">
+      <div class="big">📷</div>
+      <b data-i18n="dropTitle">영수증 이미지를 끌어다 놓거나 클릭하세요</b>
+      <span data-i18n="dropSub">JPG · PNG · WEBP · PDF, 여러 장 동시 업로드 가능</span>
+      <div class="row">
+        <button id="pickBtn" class="primary" data-i18n="pick">영수증 선택</button>
+        <button id="demoBtn" class="ghost" data-i18n="demo">샘플 데이터로 체험</button>
+      </div>
+    </div>
+    <div id="queue" class="queue"></div>
+  </section>
+
+  <section class="kpis" id="kpis"></section>
+
+  <section class="grid2">
+    <div class="card"><h3 data-i18n="byCat">카테고리별 지출</h3><div id="donut" class="chart"></div></div>
+    <div class="card"><h3 data-i18n="byMonth">월별 지출</h3><div id="bars" class="chart"></div></div>
+  </section>
+
+  <section class="card">
+    <div class="head">
+      <h3 data-i18n="insight">AI 지출 인사이트</h3>
+      <button id="insightBtn" class="primary sm" data-i18n="genInsight">인사이트 생성</button>
+    </div>
+    <div id="insight" class="insight muted" data-i18n="insightEmpty">영수증을 2장 이상 추가한 뒤 버튼을 누르면 Gemini가 소비 패턴과 절약 팁을 알려줍니다.</div>
+  </section>
+
+  <section class="card">
+    <div class="head">
+      <h3 data-i18n="list">영수증 목록</h3>
+      <div class="row">
+        <select id="catFilter"></select>
+        <button id="csvBtn" class="ghost sm">CSV</button>
+        <button id="jsonBtn" class="ghost sm">JSON</button>
+        <button id="clearBtn" class="ghost sm danger" data-i18n="clear">전체 삭제</button>
+      </div>
+    </div>
+    <div class="tablewrap"><table id="table"></table></div>
+  </section>
+</main>
+
+<footer>
+  <span data-i18n="foot">API 키와 영수증 데이터는 이 브라우저(localStorage)에만 저장되며 Google Gemini API 외 어디에도 전송되지 않습니다.</span>
+  <a href="https://github.com/djai32521/Expense_Receipts_Analytics" target="_blank" rel="noopener">GitHub</a>
+</footer>
+
+<dialog id="keyDlg">
+  <form method="dialog">
+    <h3 data-i18n="keyTitle">Gemini API 키 설정</h3>
+    <p class="muted" data-i18n="keyHelp">Google AI Studio(aistudio.google.com) → Get API key에서 무료로 발급받을 수 있습니다.</p>
+    <label>API Key<input id="keyIn" type="password" placeholder="AIza..." autocomplete="off"></label>
+    <label><span data-i18n="model">모델</span><input id="modelIn" placeholder="gemini-2.5-flash"></label>
+    <div class="row end"><button value="cancel" class="ghost" data-i18n="cancel">취소</button><button id="keySave" value="ok" class="primary" data-i18n="save">저장</button></div>
+  </form>
+</dialog>
+
+<div id="toast" class="toast"></div>
+<script src="i18n.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
